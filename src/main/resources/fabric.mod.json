@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "snapteleport",
+  "version": "${version}",
+  "name": "SnapTeleport",
+  "description": "Removes the client-side slide from the old position to the new position when an entity teleports, and fixes it at the destination instead.",
+  "authors": ["Neko-hey"],
+  "contact": {
+    "homepage": "https://github.com/Neko-hey/SnapTeleport",
+    "sources": "https://github.com/Neko-hey/SnapTeleport",
+    "issues": "https://github.com/Neko-hey/SnapTeleport/issues"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "mixins": [
+    {
+      "config": "snapteleport.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "${minecraft_range}",
+    "java": ">=${java}"
+  }
+}

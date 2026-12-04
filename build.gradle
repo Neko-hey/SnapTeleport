@@ -1,0 +1,62 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+    id 'maven-publish'
+}
+
+def mc = (findProperty('mc') ?: '26.2') as String
+def obfuscated = mc.startsWith('1.')
+def javaVersion = obfuscated ? 21 : 25
+def mcRange = (findProperty('mc_range') ?: mc) as String
+
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+
+version = "${project.mod_version}+mc${mc}"
+group = project.maven_group
+
+base {
+    archivesName = project.mod_id
+}
+
+repositories {
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+
+    if (obfuscated) {
+        mappings loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    } else {
+        implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'minecraft_range', mcRange
+    inputs.property 'java', javaVersion
+
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version,
+               'minecraft_range': mcRange,
+               'java': javaVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaVersion
+    options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
+}
+
+jar {
+    from('LICENSE') {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
