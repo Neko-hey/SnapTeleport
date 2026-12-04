@@ -14,6 +14,7 @@ public final class SnapTeleport {
         float xRot = target.xRot();
 
         entity.setPos(pos.x, pos.y, pos.z);
+        entity.setDeltaMovement(Vec3.ZERO);
         entity.xo = pos.x;
         entity.yo = pos.y;
         entity.zo = pos.z;
