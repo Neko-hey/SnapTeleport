@@ -1,11 +1,15 @@
 package dev.nekohey.snapteleport;
 
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.phys.Vec3;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +23,10 @@ public final class SnapTeleport {
     private static final List<Pin> PINS = new ArrayList<>();
     private static final Map<Integer, Long> ARMED = new HashMap<>();
 
+    private static Method idsAccessor;
+    private static boolean idsResolved;
+    private static Field[] deltaFields;
+    private static boolean deltaResolved;
     private static Method syncAccessor;
     private static boolean syncResolved;
 
@@ -32,6 +40,50 @@ public final class SnapTeleport {
     public static boolean consumeArm(Entity entity, long gameTime) {
         Long until = ARMED.remove(entity.getId());
         return until != null && gameTime <= until;
+    }
+
+    public static IntList removedIds(Object packet) {
+        if (!idsResolved) {
+            idsResolved = true;
+            for (Method method : packet.getClass().getMethods()) {
+                if (method.getParameterCount() == 0 && method.getReturnType() == IntList.class) {
+                    idsAccessor = method;
+                    break;
+                }
+            }
+        }
+        if (idsAccessor == null) {
+            return null;
+        }
+        try {
+            return (IntList) idsAccessor.invoke(packet);
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    public static long[] moveDelta(ClientboundMoveEntityPacket packet) {
+        if (!deltaResolved) {
+            deltaResolved = true;
+            List<Field> fields = new ArrayList<>();
+            for (Field field : ClientboundMoveEntityPacket.class.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && field.getType() == short.class) {
+                    field.setAccessible(true);
+                    fields.add(field);
+                }
+            }
+            if (fields.size() == 3) {
+                deltaFields = fields.toArray(new Field[0]);
+            }
+        }
+        if (deltaFields == null) {
+            return null;
+        }
+        try {
+            return new long[]{deltaFields[0].getShort(packet), deltaFields[1].getShort(packet), deltaFields[2].getShort(packet)};
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
     }
 
     public static PositionMoveRotation extract(Object packet) {

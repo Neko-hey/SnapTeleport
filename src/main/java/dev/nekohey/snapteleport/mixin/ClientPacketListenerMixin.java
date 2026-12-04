@@ -1,6 +1,7 @@
 package dev.nekohey.snapteleport.mixin;
 
 import dev.nekohey.snapteleport.SnapTeleport;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
@@ -32,7 +33,11 @@ public abstract class ClientPacketListenerMixin {
         if (!minecraft.isSameThread() || minecraft.level == null) {
             return;
         }
-        for (int id : packet.getEntityIds()) {
+        IntList ids = SnapTeleport.removedIds(packet);
+        if (ids == null) {
+            return;
+        }
+        for (int id : ids) {
             Entity removed = minecraft.level.getEntity(id);
             if (removed != null && EntityType.getKey(removed.getType()).getPath().equals("ender_pearl")
                     && removed instanceof Projectile projectile
@@ -82,7 +87,11 @@ public abstract class ClientPacketListenerMixin {
         if (!packet.hasPosition() || !SnapTeleport.consumeArm(entity, minecraft.level.getGameTime())) {
             return;
         }
-        Vec3 position = entity.getPositionCodec().decode(packet.getXa(), packet.getYa(), packet.getZa());
+        long[] delta = SnapTeleport.moveDelta(packet);
+        if (delta == null) {
+            return;
+        }
+        Vec3 position = entity.getPositionCodec().decode(delta[0], delta[1], delta[2]);
         this.snapteleport$pendingEntity = entity;
         this.snapteleport$pendingTarget = new PositionMoveRotation(position, Vec3.ZERO, Float.NaN, Float.NaN);
     }
