@@ -34,7 +34,7 @@ public abstract class ClientPacketListenerMixin {
         }
         for (int id : packet.getEntityIds()) {
             Entity removed = minecraft.level.getEntity(id);
-            if (removed != null && removed.getType() == EntityType.ENDER_PEARL
+            if (removed != null && EntityType.getKey(removed.getType()).getPath().equals("ender_pearl")
                     && removed instanceof Projectile projectile
                     && projectile.getOwner() instanceof Player owner
                     && owner != minecraft.player) {
