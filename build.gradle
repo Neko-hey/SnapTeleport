@@ -39,8 +39,8 @@ processResources {
 
     filesMatching('fabric.mod.json') {
         expand 'version': project.version,
-               'minecraft_range': mcRange,
-               'java': javaVersion
+                'minecraft_range': mcRange,
+                'java': javaVersion
     }
 }
 
@@ -72,14 +72,18 @@ tasks.register('collectJar', Copy) {
     into layout.projectDirectory.dir('dist')
 }
 
+def gradleExecutable = new File(gradle.gradleHomeDir, windows ? 'bin/gradle.bat' : 'bin/gradle').absolutePath
+def currentJavaHome = System.getProperty('java.home')
+
 def versionTasks = allVersions.collect { v ->
     tasks.register("buildMc_${v.replace('.', '_')}", Exec) {
         workingDir = projectDir
+        environment 'JAVA_HOME', currentJavaHome
         def gradleArgs = ['clean', 'build', 'collectJar', "-Pmc=${v}"]
         if (windows) {
-            commandLine(['cmd', '/c', 'gradlew.bat'] + gradleArgs)
+            commandLine(['cmd', '/c', gradleExecutable] + gradleArgs)
         } else {
-            commandLine(['./gradlew'] + gradleArgs)
+            commandLine([gradleExecutable] + gradleArgs)
         }
     }
 }
