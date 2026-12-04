@@ -60,3 +60,38 @@ jar {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
+
+def allVersions = file('versions.txt').readLines().collect { it.trim() }.findAll { !it.isEmpty() }
+def windows = System.getProperty('os.name').toLowerCase().contains('win')
+
+tasks.register('collectJar', Copy) {
+    dependsOn tasks.named('build')
+    from(layout.buildDirectory.dir('libs')) {
+        include "*+mc${mc}.jar"
+    }
+    into layout.projectDirectory.dir('dist')
+}
+
+def versionTasks = allVersions.collect { v ->
+    tasks.register("buildMc_${v.replace('.', '_')}", Exec) {
+        workingDir = projectDir
+        def gradleArgs = ['clean', 'build', 'collectJar', "-Pmc=${v}"]
+        if (windows) {
+            commandLine(['cmd', '/c', 'gradlew.bat'] + gradleArgs)
+        } else {
+            commandLine(['./gradlew'] + gradleArgs)
+        }
+    }
+}
+
+versionTasks.eachWithIndex { t, i ->
+    if (i > 0) {
+        t.configure { mustRunAfter versionTasks[i - 1] }
+    }
+}
+
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Builds the mod for every version listed in versions.txt into dist/'
+    dependsOn versionTasks
+}
