@@ -10,7 +10,7 @@
     "sources": "https://github.com/Neko-hey/SnapTeleport",
     "issues": "https://github.com/Neko-hey/SnapTeleport/issues"
   },
-  "license": "MIT",
+  "license": "GPL-3.0",
   "environment": "client",
   "mixins": [
     {
