@@ -3,7 +3,7 @@
   "id": "snapteleport",
   "version": "${version}",
   "name": "SnapTeleport",
-  "description": "Removes the client-side slide from the old position to the new position when an entity teleports, and fixes it at the destination instead.",
+  "description": "Removes the client-side slide when other players teleport with ender pearls, and places them at the destination instead.",
   "authors": ["Neko-hey"],
   "contact": {
     "homepage": "https://github.com/Neko-hey/SnapTeleport",
