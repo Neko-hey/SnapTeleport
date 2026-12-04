@@ -5,9 +5,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,22 +26,21 @@ public abstract class ClientPacketListenerMixin {
     @Unique
     private PositionMoveRotation snapteleport$pendingTarget;
 
-    @Inject(method = "handleTeleportEntity", at = @At("HEAD"))
-    private void snapteleport$captureTeleport(ClientboundTeleportEntityPacket packet, CallbackInfo ci) {
-        this.snapteleport$clear();
-        Entity entity = this.snapteleport$find(packet.id());
-        if (entity == null) {
+    @Inject(method = "handleRemoveEntities", at = @At("HEAD"))
+    private void snapteleport$armPearlOwners(ClientboundRemoveEntitiesPacket packet, CallbackInfo ci) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!minecraft.isSameThread() || minecraft.level == null) {
             return;
         }
-        SnapTeleport.unpin(entity);
-        this.snapteleport$pendingEntity = entity;
-        this.snapteleport$pendingTarget = PositionMoveRotation.calculateAbsolute(
-                PositionMoveRotation.of(entity), packet.change(), packet.relatives());
-    }
-
-    @Inject(method = "handleTeleportEntity", at = @At("TAIL"))
-    private void snapteleport$applyTeleport(ClientboundTeleportEntityPacket packet, CallbackInfo ci) {
-        this.snapteleport$flush();
+        for (int id : packet.getEntityIds()) {
+            Entity removed = minecraft.level.getEntity(id);
+            if (removed != null && removed.getType() == EntityType.ENDER_PEARL
+                    && removed instanceof Projectile projectile
+                    && projectile.getOwner() instanceof Player owner
+                    && owner != minecraft.player) {
+                SnapTeleport.arm(owner, minecraft.level.getGameTime());
+            }
+        }
     }
 
     @Inject(method = "handleEntityPositionSync", at = @At("HEAD"))
@@ -48,8 +51,11 @@ public abstract class ClientPacketListenerMixin {
             return;
         }
         SnapTeleport.unpin(entity);
+        if (!SnapTeleport.consumeArm(entity, Minecraft.getInstance().level.getGameTime())) {
+            return;
+        }
         PositionMoveRotation target = SnapTeleport.extract(packet);
-        if (target == null || !SnapTeleport.exceedsRelativeMove(entity, target)) {
+        if (target == null) {
             return;
         }
         this.snapteleport$pendingEntity = entity;
@@ -62,15 +68,28 @@ public abstract class ClientPacketListenerMixin {
     }
 
     @Inject(method = "handleMoveEntity", at = @At("HEAD"))
-    private void snapteleport$unpinMove(ClientboundMoveEntityPacket packet, CallbackInfo ci) {
+    private void snapteleport$captureMove(ClientboundMoveEntityPacket packet, CallbackInfo ci) {
+        this.snapteleport$clear();
         Minecraft minecraft = Minecraft.getInstance();
         if (!minecraft.isSameThread() || minecraft.level == null) {
             return;
         }
         Entity entity = packet.getEntity(minecraft.level);
-        if (entity != null) {
-            SnapTeleport.unpin(entity);
+        if (entity == null || entity == minecraft.player || entity.getControllingPassenger() == minecraft.player) {
+            return;
         }
+        SnapTeleport.unpin(entity);
+        if (!packet.hasPosition() || !SnapTeleport.consumeArm(entity, minecraft.level.getGameTime())) {
+            return;
+        }
+        Vec3 position = entity.getPositionCodec().decode(packet.getXa(), packet.getYa(), packet.getZa());
+        this.snapteleport$pendingEntity = entity;
+        this.snapteleport$pendingTarget = new PositionMoveRotation(position, Vec3.ZERO, Float.NaN, Float.NaN);
+    }
+
+    @Inject(method = "handleMoveEntity", at = @At("TAIL"))
+    private void snapteleport$applyMove(ClientboundMoveEntityPacket packet, CallbackInfo ci) {
+        this.snapteleport$flush();
     }
 
     @Unique
