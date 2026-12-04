@@ -42,9 +42,7 @@ public abstract class ClientPacketListenerMixin {
     private void snapteleport$captureSync(ClientboundEntityPositionSyncPacket packet, CallbackInfo ci) {
         this.snapteleport$clear();
         Entity entity = this.snapteleport$find(packet.id());
-        if (entity == null) {
-            return;
-        }
+        if (entity == null) return;
         this.snapteleport$pendingEntity = entity;
         this.snapteleport$pendingTarget = packet.values();
     }
@@ -61,9 +59,8 @@ public abstract class ClientPacketListenerMixin {
             return null;
         }
         Entity entity = minecraft.level.getEntity(id);
-        if (entity == null || entity.isControlledByLocalInstance()) {
-            return null;
-        }
+        if (entity == null) return null;
+        if (entity == minecraft.player || entity.getControllingPassenger() == minecraft.player) return null;
         return entity;
     }
 
